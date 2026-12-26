@@ -18,6 +18,7 @@ export default function Alunos() {
   const [form, setForm] = useState(formInicial)
   const [editandoId, setEditandoId] = useState(null)
   const [mostrarForm, setMostrarForm] = useState(false)
+  const [filtro, setFiltro] = useState('Todas')
 
   const carregarAlunos = async () => {
     setLoading(true)
@@ -102,6 +103,11 @@ export default function Alunos() {
     setErro('')
   }
 
+  const alunosVisiveis = alunos.filter((a) => {
+    const modalidade = a.modalidade || 'Muay Thai'
+    return filtro === 'Todas' || modalidade === filtro || modalidade === 'Muay Thai + Boxe'
+  })
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -120,6 +126,22 @@ export default function Alunos() {
             Novo aluno
           </button>
         )}
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {['Todas', 'Muay Thai', 'Boxe', 'Muay Thai + Boxe'].map((mod) => (
+          <button
+            key={mod}
+            onClick={() => setFiltro(mod)}
+            className={`text-xs font-medium px-3 py-1.5 rounded-lg transition cursor-pointer ${
+              filtro === mod
+                ? 'bg-zinc-100 text-zinc-950'
+                : 'bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800'
+            }`}
+          >
+            {mod}
+          </button>
+        ))}
       </div>
 
       {erro && (
@@ -237,9 +259,13 @@ export default function Alunos() {
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-8 text-center text-zinc-400 text-sm">
           Nenhum aluno cadastrado ainda. Clique em <strong>Novo aluno</strong> para começar.
         </div>
+      ) : alunosVisiveis.length === 0 ? (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-8 text-center text-zinc-400 text-sm">
+          Nenhum aluno nesta modalidade.
+        </div>
       ) : (
         <div className="space-y-2">
-          {alunos.map((aluno) => (
+          {alunosVisiveis.map((aluno) => (
             <div
               key={aluno.id}
               className={`bg-zinc-900 border border-zinc-800 rounded-xl p-4 flex items-center justify-between gap-3 ${

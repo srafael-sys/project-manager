@@ -75,13 +75,23 @@ export default function Mensalidades() {
     else setRecarga((n) => n + 1)
   }
 
-  const gerarLinkWhatsApp = (aluno) => {
+  const gerarLinkWhatsApp = (aluno, atrasado) => {
     const telefoneLimpo = aluno.telefone.replace(/\D/g, '')
     const numero = telefoneLimpo.length <= 11 ? `55${telefoneLimpo}` : telefoneLimpo
     const valorFmt = Number(aluno.valor_mensalidade).toFixed(2).replace('.', ',')
 
-    const modelo =
-      config?.mensagem_padrao ||
+    const [anoRef, mesNum] = mesRef.split('-').map(Number)
+    // dia 31 em mês mais curto vira o último dia do mês
+    const dia = Math.min(aluno.dia_vencimento, new Date(anoRef, mesNum, 0).getDate())
+    const vencimentoData = `${String(dia).padStart(2, '0')}/${String(mesNum).padStart(2, '0')}/${anoRef}`
+    const mensagemAtraso =
+      'Olá {nome}, tudo bem? A mensalidade de {modalidade} (R$ {valor}) referente a ' +
+      `${MESES[mesNum - 1].toLowerCase()}/${anoRef}, com vencimento em ${vencimentoData}, ` +
+      'ainda está em aberto. Segue o Pix: {chave_pix} ({banco} - {titular}). Se já pagou, é só me avisar.'
+
+    const modelo = atrasado
+      ? mensagemAtraso
+      : config?.mensagem_padrao ||
       'Olá {nome}, passando para lembrar que sua mensalidade de {modalidade} (R$ {valor}) vence dia {vencimento}. Segue o Pix: {chave_pix} ({banco} - {titular}).'
 
     const mensagem = modelo
@@ -104,7 +114,12 @@ export default function Mensalidades() {
 
   // Entra no mês quem pagou nele, ou quem está ativo e já era cadastrado
   const alunosFiltrados = alunos.filter((a) => {
-    const noFiltro = filtroModalidade === 'Todas' || (a.modalidade || 'Muay Thai') === filtroModalidade
+    const modalidade = a.modalidade || 'Muay Thai'
+    // quem faz as duas aparece na turma de Muay Thai e na de Boxe
+    const noFiltro =
+      filtroModalidade === 'Todas' ||
+      modalidade === filtroModalidade ||
+      modalidade === 'Muay Thai + Boxe'
     const cadastrado = mesAtualISO(new Date(a.criado_em)) <= mesRef
     return noFiltro && (mapaPagamentos.has(a.id) || (a.ativo && cadastrado))
   })
@@ -153,6 +168,12 @@ export default function Mensalidades() {
           </select>
         </div>
       </div>
+
+      {filtroModalidade !== 'Todas' && filtroModalidade !== 'Muay Thai + Boxe' && (
+        <p className="text-xs text-zinc-500">
+          Inclui quem faz Muay Thai + Boxe. Não some os totais das duas turmas.
+        </p>
+      )}
 
       <div className="flex flex-wrap gap-2">
         {filtros.map((mod) => (
@@ -255,7 +276,7 @@ export default function Mensalidades() {
                   ) : (
                     <>
                       <a
-                        href={gerarLinkWhatsApp(aluno)}
+                        href={gerarLinkWhatsApp(aluno, atrasado)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="flex items-center gap-1.5 text-xs font-medium text-emerald-300 hover:text-emerald-200 bg-emerald-950/60 border border-emerald-900/60 px-3 py-1.5 rounded-lg"
