@@ -13,6 +13,8 @@ export default function Configuracoes() {
   const [loading, setLoading] = useState(true)
   const [salvando, setSalvando] = useState(false)
   const [status, setStatus] = useState('')
+  const [erro, setErro] = useState('')
+  const [falhaCarga, setFalhaCarga] = useState(false)
 
   useEffect(() => {
     supabase
@@ -20,8 +22,12 @@ export default function Configuracoes() {
       .select('*')
       .eq('id', 1)
       .single()
-      .then(({ data }) => {
+      .then(({ data, error }) => {
         if (data) setForm(data)
+        if (error) {
+          setErro(`Erro ao carregar: ${error.message}`)
+          setFalhaCarga(true)
+        }
         setLoading(false)
       })
   }, [])
@@ -30,8 +36,9 @@ export default function Configuracoes() {
     e.preventDefault()
     setSalvando(true)
     setStatus('')
+    setErro('')
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('configuracoes')
       .update({
         nome_academia: form.nome_academia,
@@ -41,8 +48,11 @@ export default function Configuracoes() {
         mensagem_padrao: form.mensagem_padrao,
       })
       .eq('id', 1)
+      .select()
 
-    setStatus(error ? `Erro: ${error.message}` : 'Configurações guardadas com sucesso!')
+    if (error) setErro(`Erro: ${error.message}`)
+    else if (!data.length) setErro('Nada foi salvo. Verifique as permissões no Supabase.')
+    else setStatus('Configurações salvas com sucesso!')
     setSalvando(false)
   }
 
@@ -97,7 +107,7 @@ export default function Configuracoes() {
 
       <div>
         <label className="block text-xs text-zinc-400 mb-1">
-          Mensagem padrão do WhatsApp (variáveis: {'{nome}'}, {'{valor}'}, {'{vencimento}'}, {'{chave_pix}'}, {'{banco}'}, {'{titular}'})
+          Mensagem padrão do WhatsApp (variáveis: {'{nome}'}, {'{modalidade}'}, {'{valor}'}, {'{vencimento}'}, {'{chave_pix}'}, {'{banco}'}, {'{titular}'})
         </label>
         <textarea
           rows={3}
@@ -110,15 +120,16 @@ export default function Configuracoes() {
       {status && (
         <p className="text-xs text-emerald-400">{status}</p>
       )}
+      {erro && <p className="text-xs text-red-400">{erro}</p>}
 
       <div className="flex justify-end">
         <button
           type="submit"
-          disabled={salvando}
+          disabled={salvando || falhaCarga}
           className="flex items-center gap-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-sm font-medium px-4 py-2 rounded-lg cursor-pointer"
         >
           <Save size={16} />
-          {salvando ? 'A guardar...' : 'Guardar configurações'}
+          {salvando ? 'Salvando...' : 'Salvar configurações'}
         </button>
       </div>
     </form>
